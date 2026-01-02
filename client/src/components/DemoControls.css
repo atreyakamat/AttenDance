@@ -1,0 +1,257 @@
+/* Demo Controls Panel Styles */
+.demo-controls {
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+    border: 1px solid #4c1d95;
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+    color: #e0e7ff;
+}
+
+.demo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.demo-badge {
+    background: #7c3aed;
+    color: white;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+}
+
+.demo-help-btn {
+    background: transparent;
+    border: 1px solid #6366f1;
+    color: #a5b4fc;
+    padding: 0.25rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.demo-help-btn:hover {
+    background: #4338ca;
+    color: white;
+}
+
+.demo-error {
+    background: rgba(239, 68, 68, 0.2);
+    border: 1px solid #ef4444;
+    color: #fca5a5;
+    padding: 0.5rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+}
+
+.demo-context {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.demo-context-label {
+    font-size: 0.75rem;
+    color: #a5b4fc;
+    margin-bottom: 0.25rem;
+}
+
+.demo-context-value {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+}
+
+.demo-icon {
+    font-size: 1.25rem;
+}
+
+.demo-validity {
+    font-size: 0.75rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 4px;
+}
+
+.demo-validity.valid {
+    background: rgba(34, 197, 94, 0.2);
+    color: #4ade80;
+}
+
+.demo-validity.invalid {
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+}
+
+.demo-no-context {
+    color: #94a3b8;
+    font-style: italic;
+}
+
+.demo-profiles {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.demo-group-label {
+    font-size: 0.75rem;
+    color: #a5b4fc;
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.demo-profile-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.demo-profile-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.875rem;
+}
+
+.demo-profile-btn.valid {
+    background: rgba(34, 197, 94, 0.15);
+    border-color: rgba(34, 197, 94, 0.3);
+    color: #4ade80;
+}
+
+.demo-profile-btn.valid:hover {
+    background: rgba(34, 197, 94, 0.25);
+    border-color: #22c55e;
+}
+
+.demo-profile-btn.valid.active {
+    background: #22c55e;
+    color: white;
+}
+
+.demo-profile-btn.invalid {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: #f87171;
+}
+
+.demo-profile-btn.invalid:hover {
+    background: rgba(239, 68, 68, 0.25);
+    border-color: #ef4444;
+}
+
+.demo-profile-btn.invalid.active {
+    background: #ef4444;
+    color: white;
+}
+
+.demo-profile-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.demo-profile-name {
+    white-space: nowrap;
+}
+
+.demo-clear-btn {
+    background: transparent;
+    border: 1px solid #475569;
+    color: #94a3b8;
+    padding: 0.5rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+}
+
+.demo-clear-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: white;
+}
+
+/* Workflow Guide */
+.demo-workflow {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.demo-workflow h4 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+}
+
+.demo-workflow-desc {
+    font-size: 0.875rem;
+    color: #a5b4fc;
+    margin-bottom: 1rem;
+}
+
+.demo-workflow-steps {
+    padding-left: 1.25rem;
+    font-size: 0.875rem;
+}
+
+.demo-workflow-steps li {
+    margin-bottom: 0.75rem;
+}
+
+.demo-step-role {
+    display: inline-block;
+    background: #4c1d95;
+    padding: 0.125rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.625rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    margin-right: 0.5rem;
+}
+
+.demo-step-details {
+    display: block;
+    color: #94a3b8;
+    font-size: 0.8125rem;
+    margin-top: 0.125rem;
+}
+
+.demo-step-outcome {
+    display: block;
+    color: #10b981;
+    font-size: 0.8125rem;
+    margin-top: 0.125rem;
+}
+
+.demo-test-accounts {
+    margin-top: 1rem;
+    padding: 0.75rem;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 6px;
+    font-size: 0.875rem;
+}
+
+.demo-test-accounts ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1rem;
+}
+
+.demo-test-accounts li {
+    margin-bottom: 0.25rem;
+    color: #c4b5fd;
+}
