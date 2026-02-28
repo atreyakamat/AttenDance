@@ -4,7 +4,6 @@ const studentController = require('../controllers/studentController');
 const analyticsController = require('../controllers/analyticsController');
 const { authenticate } = require('../middleware/auth');
 const { studentOnly } = require('../middleware/roleGuard');
-const { validateSubnet } = require('../middleware/subnetValidator');
 
 // All routes require authentication and student role
 router.use(authenticate, studentOnly);
@@ -16,7 +15,7 @@ router.get('/dashboard', studentController.getDashboard);
 router.get('/analytics', analyticsController.getStudentAnalytics);
 
 // Attendance
-router.post('/request-token', validateSubnet, studentController.requestToken);
+router.post('/request-token', studentController.requestToken);
 router.post('/mark-attendance', studentController.markAttendance);
 
 // History

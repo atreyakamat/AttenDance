@@ -27,7 +27,7 @@ export default function DemoSection() {
         {
             role: 'student',
             action: 'Requests attendance token',
-            detail: 'Subnet verified: 192.168.1.0/24 ✓',
+            detail: 'Identity verified, token issued ✓',
             visual: 'token_request',
         },
         {

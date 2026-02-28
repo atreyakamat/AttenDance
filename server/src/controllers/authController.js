@@ -1,10 +1,11 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const config = require('../config/environment');
 
-const SALT_ROUNDS = 12;
-const ACCESS_TOKEN_EXPIRY = process.env.JWT_EXPIRES_IN || '15m';
-const REFRESH_TOKEN_EXPIRY = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
+const SALT_ROUNDS = config.security.saltRounds;
+const ACCESS_TOKEN_EXPIRY = config.jwt.accessExpiry;
+const REFRESH_TOKEN_EXPIRY = config.jwt.refreshExpiry;
 
 /**
  * Login user
@@ -42,13 +43,13 @@ async function login(req, res) {
         // Generate tokens
         const accessToken = jwt.sign(
             { userId: user.id, email: user.email, role: user.role },
-            process.env.JWT_SECRET,
+            config.jwt.secret,
             { expiresIn: ACCESS_TOKEN_EXPIRY }
         );
 
         const refreshToken = jwt.sign(
             { userId: user.id, type: 'refresh' },
-            process.env.JWT_REFRESH_SECRET,
+            config.jwt.refreshSecret,
             { expiresIn: REFRESH_TOKEN_EXPIRY }
         );
 
@@ -86,8 +87,9 @@ async function login(req, res) {
         // Set refresh token in httpOnly cookie
         res.cookie('refreshToken', refreshToken, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
+            secure: config.env === 'production' || config.env === 'staging',
+            sameSite: config.env === 'production' ? 'strict' : 'lax',
+            path: '/api/auth',
             maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         });
 
@@ -114,7 +116,7 @@ async function logout(req, res) {
         }
 
         // Clear cookie
-        res.clearCookie('refreshToken');
+        res.clearCookie('refreshToken', { path: '/api/auth' });
 
         res.json({ message: 'Logged out successfully' });
     } catch (error) {
@@ -137,7 +139,7 @@ async function refresh(req, res) {
         // Verify refresh token
         let decoded;
         try {
-            decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+            decoded = jwt.verify(refreshToken, config.jwt.refreshSecret);
         } catch (error) {
             return res.status(401).json({ error: 'Invalid refresh token' });
         }
@@ -167,7 +169,7 @@ async function refresh(req, res) {
         // Generate new access token
         const accessToken = jwt.sign(
             { userId: user.id, email: user.email, role: user.role },
-            process.env.JWT_SECRET,
+            config.jwt.secret,
             { expiresIn: ACCESS_TOKEN_EXPIRY }
         );
 

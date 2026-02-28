@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const config = require('../config/environment');
 
 /**
  * Authentication middleware - verifies JWT token
@@ -21,7 +22,7 @@ const authenticate = async (req, res, next) => {
         }
 
         // Verify token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, config.jwt.secret);
 
         // Check if user still exists
         const result = await db.query(
@@ -74,7 +75,7 @@ const optionalAuth = async (req, res, next) => {
         }
 
         if (token) {
-            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            const decoded = jwt.verify(token, config.jwt.secret);
             const result = await db.query(
                 'SELECT id, email, role FROM users WHERE id = $1 AND is_active = true',
                 [decoded.userId]

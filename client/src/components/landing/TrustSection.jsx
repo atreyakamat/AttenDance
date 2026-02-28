@@ -8,7 +8,7 @@ const principles = [
     },
     {
         title: 'Privacy by Design',
-        description: 'No cameras. No biometric storage. No location tracking. Just network topology.',
+        description: 'No cameras. No biometric storage. No location tracking. Just time-bound sessions.',
     },
     {
         title: 'Transparency First',
@@ -67,7 +67,7 @@ export default function TrustSection() {
                 <div className="tech-stack-divider">•</div>
                 <div className="tech-stack-item">JWT</div>
                 <div className="tech-stack-divider">•</div>
-                <div className="tech-stack-item">CIDR Validation</div>
+                <div className="tech-stack-item">Confidence Scoring</div>
             </motion.div>
         </section>
     );

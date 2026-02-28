@@ -1,7 +1,21 @@
 import axios from 'axios';
+import { Capacitor } from '@capacitor/core';
+
+// In native mobile apps there is no Vite dev-server proxy, so we must
+// point at the real backend.  For web builds the relative `/api` path
+// is handled by Vite (dev) or the Nginx reverse-proxy (production).
+function resolveBaseURL() {
+    if (Capacitor.isNativePlatform()) {
+        // Mobile: point to the deployed server (override via env if needed)
+        const host = window.__ATTENDANCE_API__ || 'https://your-server.example.com';
+        return `${host}/api`;
+    }
+    // Web: relative path works with proxy / nginx
+    return '/api';
+}
 
 const api = axios.create({
-    baseURL: '/api',
+    baseURL: resolveBaseURL(),
     withCredentials: true,
 });
 
@@ -28,7 +42,7 @@ api.interceptors.response.use(
             originalRequest._retry = true;
 
             try {
-                const response = await axios.post('/api/auth/refresh', {}, { withCredentials: true });
+                const response = await axios.post(`${resolveBaseURL()}/auth/refresh`, {}, { withCredentials: true });
                 const { accessToken } = response.data;
 
                 localStorage.setItem('accessToken', accessToken);

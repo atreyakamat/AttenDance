@@ -1,10 +1,12 @@
 const db = require('../config/database');
+const config = require('../config/environment');
+const auditService = require('./auditService');
 
 // Session duration in seconds (90 seconds by default)
-const SESSION_DURATION = parseInt(process.env.ATTENDANCE_SESSION_DURATION_SECONDS) || 90;
+const SESSION_DURATION = config.session.durationSeconds;
 
 // Debounce duration to prevent rapid duplicate session creation
-const SESSION_CREATION_DEBOUNCE_MS = 5000;
+const SESSION_CREATION_DEBOUNCE_MS = config.session.creationDebouncMs;
 
 // In-memory debounce cache (for single-server deployment)
 const sessionCreationDebounce = new Map();
@@ -122,6 +124,18 @@ async function createSession(timetableEntryId, teacherId) {
         const session = result.rows[0];
         const timetable = timetableCheck.rows[0];
 
+        // Log session creation
+        auditService.logSessionEvent('session_created', {
+            sessionId: session.id,
+            teacherId,
+            timetableEntryId,
+            details: {
+                subjectName: timetable.subject_name,
+                className: timetable.class_name,
+                duration: SESSION_DURATION,
+            },
+        }).catch(() => {});
+
         return {
             id: session.id,
             status: session.status,
@@ -214,7 +228,7 @@ async function closeExpiredSessions() {
   `);
 
     if (result.rowCount > 0) {
-        console.log(`Closed ${result.rowCount} expired session(s)`);
+        auditService.info('sessions_expired', { count: result.rowCount, ids: result.rows.map(r => r.id) });
     }
 
     return result.rowCount;
@@ -275,11 +289,11 @@ function startExpiryChecker() {
         try {
             await closeExpiredSessions();
         } catch (error) {
-            console.error('Error closing expired sessions:', error);
+            auditService.error('expiry_checker_error', { error: error.message });
         }
-    }, 5000);
+    }, config.session.expiryCheckIntervalMs);
 
-    console.log('Session expiry checker started (5s interval)');
+    auditService.info('expiry_checker_started', { intervalMs: config.session.expiryCheckIntervalMs });
 }
 
 function stopExpiryChecker() {

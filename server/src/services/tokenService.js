@@ -1,8 +1,12 @@
 const { v4: uuidv4 } = require('uuid');
 const db = require('../config/database');
+const config = require('../config/environment');
+const { calculateConfidence } = require('./confidenceService');
+const ledgerService = require('./ledgerService');
+const auditService = require('./auditService');
 
 // Token duration in seconds (10 seconds by default)
-const TOKEN_DURATION = parseInt(process.env.ONE_TIME_TOKEN_DURATION_SECONDS) || 10;
+const TOKEN_DURATION = config.token.durationSeconds;
 
 /**
  * Generate a one-time token for attendance marking
@@ -206,23 +210,69 @@ async function validateAndConsumeToken(token, studentId, clientIp, biometricConf
       WHERE token = $1
     `, [token]);
 
-        // Create attendance record with UPSERT for idempotency
-        const attendanceResult = await client.query(`
-      INSERT INTO attendance_records (session_id, student_id, marked_at, ip_address, biometric_confirmed)
-      VALUES ($1, $2, NOW(), $3, $4)
-      ON CONFLICT (session_id, student_id) DO UPDATE
-      SET marked_at = EXCLUDED.marked_at
-      RETURNING id, marked_at
-    `, [tokenData.session_id, studentId, clientIp, biometricConfirmed]);
+        // Calculate confidence score
+        const sessionInfo = await client.query(`
+      SELECT ats.created_at as session_created, ats.expires_at as session_expires,
+             (SELECT COUNT(*) FROM attendance_records WHERE session_id = ats.id) as marked_count,
+             (SELECT COUNT(*) FROM students WHERE class_id = te.class_id) as total_students
+      FROM attendance_sessions ats
+      JOIN timetable_entries te ON ats.timetable_entry_id = te.id
+      WHERE ats.id = $1
+    `, [tokenData.session_id]);
+
+        const sInfo = sessionInfo.rows[0];
+        const now = new Date();
+        const confidenceResult = calculateConfidence({
+            sessionCreatedAt: sInfo.session_created,
+            sessionExpiresAt: sInfo.session_expires,
+            markedAt: now,
+            clientIp,
+            isDemoMode: false,
+            activeStudentCount: parseInt(sInfo.marked_count),
+            totalStudents: parseInt(sInfo.total_students),
+        });
+
+        // Create immutable ledger entry
+        const ledgerEntry = await ledgerService.createLedgerEntry(client, {
+            sessionId: tokenData.session_id,
+            studentId,
+            ipAddress: clientIp,
+            biometricConfirmed,
+            confidenceScore: confidenceResult.overall,
+            confidenceBreakdown: confidenceResult,
+        });
+
+        // Update session marked count
+        await client.query(`
+      UPDATE attendance_sessions SET total_marked = COALESCE(total_marked, 0) + 1
+      WHERE id = $1
+    `, [tokenData.session_id]);
 
         await client.query('COMMIT');
+
+        // Log attendance event asynchronously
+        auditService.logAttendanceEvent('attendance_marked', {
+            sessionId: tokenData.session_id,
+            studentId,
+            ip: clientIp,
+            details: {
+                confidence: confidenceResult.overall,
+                tier: confidenceResult.tier,
+                recordHash: ledgerEntry.record_hash,
+            },
+        }).catch(() => {});
 
         return {
             sessionId: tokenData.session_id,
             studentId: studentId,
-            attendanceId: attendanceResult.rows[0].id,
-            markedAt: attendanceResult.rows[0].marked_at,
+            attendanceId: ledgerEntry.id,
+            markedAt: ledgerEntry.marked_at,
             alreadyMarked: false,
+            confidence: {
+                score: confidenceResult.overall,
+                tier: confidenceResult.tier,
+                breakdown: confidenceResult.breakdown,
+            },
         };
     } catch (error) {
         await client.query('ROLLBACK');

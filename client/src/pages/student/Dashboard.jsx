@@ -12,6 +12,7 @@ export default function StudentDashboard() {
     const [marking, setMarking] = useState(false);
     const [message, setMessage] = useState('');
     const [showAnalytics, setShowAnalytics] = useState(false);
+    const [lastConfidence, setLastConfidence] = useState(null);
 
     const fetchDashboard = useCallback(async () => {
         try {
@@ -63,6 +64,14 @@ export default function StudentDashboard() {
             });
 
             setMessage(attendanceResponse.data.message);
+
+            // Capture confidence data if returned
+            if (attendanceResponse.data.confidence) {
+                setLastConfidence(attendanceResponse.data.confidence);
+                // Auto-clear confidence display after 15 seconds
+                setTimeout(() => setLastConfidence(null), 15000);
+            }
+
             fetchDashboard();
             fetchAnalytics();
         } catch (err) {
@@ -109,6 +118,56 @@ export default function StudentDashboard() {
 
                     {error && <div className="alert alert-error">{error}</div>}
                     {message && <div className="alert alert-success">{message}</div>}
+
+                    {/* Confidence Score Display */}
+                    {lastConfidence && (
+                        <div className="card mb-lg" style={{
+                            border: '1px solid var(--border-color)',
+                            background: 'linear-gradient(135deg, rgba(34,197,94,0.05) 0%, rgba(59,130,246,0.05) 100%)',
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <div>
+                                    <h4 style={{ fontWeight: '600', marginBottom: '0.25rem' }}>Attendance Recorded</h4>
+                                    <p className="text-muted" style={{ fontSize: '0.875rem' }}>Confidence assessment</p>
+                                </div>
+                                <div style={{ textAlign: 'right' }}>
+                                    <div style={{
+                                        fontSize: '1.75rem',
+                                        fontWeight: '700',
+                                        color: lastConfidence.tier === 'high' ? '#22c55e' :
+                                               lastConfidence.tier === 'medium' ? '#f59e0b' : '#ef4444'
+                                    }}>
+                                        {(lastConfidence.score * 100).toFixed(0)}%
+                                    </div>
+                                    <span className={`badge badge-${
+                                        lastConfidence.tier === 'high' ? 'success' :
+                                        lastConfidence.tier === 'medium' ? 'warning' : 'error'
+                                    }`} style={{ textTransform: 'capitalize' }}>
+                                        {lastConfidence.tier} confidence
+                                    </span>
+                                </div>
+                            </div>
+                            {lastConfidence.breakdown && (
+                                <div style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: '1fr 1fr',
+                                    gap: '1rem',
+                                    marginTop: '1rem',
+                                    paddingTop: '1rem',
+                                    borderTop: '1px solid var(--border-color)',
+                                }}>
+                                    <div style={{ textAlign: 'center' }}>
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Timing</div>
+                                        <div style={{ fontWeight: '600' }}>{((lastConfidence.breakdown.timing?.score ?? lastConfidence.breakdown.timing) * 100).toFixed(0)}%</div>
+                                    </div>
+                                    <div style={{ textAlign: 'center' }}>
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Session</div>
+                                        <div style={{ fontWeight: '600' }}>{((lastConfidence.breakdown.session?.score ?? lastConfidence.breakdown.session) * 100).toFixed(0)}%</div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* Alerts from analytics */}
                     {analytics?.alerts?.length > 0 && (

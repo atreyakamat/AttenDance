@@ -1,24 +1,32 @@
 {
     "name": "attendance-server",
-    "version": "1.0.0",
-    "description": "AttenDance Backend - College Attendance System",
+    "version": "3.0.0",
+    "description": "AttenDance Backend - Institutional-Grade Attendance System",
     "main": "src/app.js",
     "scripts": {
         "start": "node src/app.js",
         "dev": "nodemon src/app.js",
         "test": "jest",
+        "test:unit": "jest tests/confidence.test.js",
         "test:integration": "jest --config jest.integration.config.js",
+        "test:all": "jest --config jest.integration.config.js --runInBand",
         "migrate": "node src/db/migrate.js",
         "migrate:phase2": "node src/db/migrate-phase2.js",
         "migrate:phase3": "node src/db/migrate-phase3.js",
-        "seed": "node src/db/seed.js"
+        "migrate:all": "node src/db/migrate-all.js",
+        "seed": "node src/db/seed.js",
+        "start:prod": "NODE_ENV=production node src/app.js",
+        "health": "curl -f http://localhost:3000/api/health || exit 1"
     },
     "dependencies": {
         "bcrypt": "^5.1.1",
+        "compression": "^1.7.4",
         "cookie-parser": "^1.4.6",
         "cors": "^2.8.5",
         "dotenv": "^16.3.1",
         "express": "^4.18.2",
+        "express-rate-limit": "^7.1.5",
+        "helmet": "^7.1.0",
         "jsonwebtoken": "^9.0.2",
         "pg": "^8.11.3",
         "uuid": "^9.0.1"
@@ -27,5 +35,8 @@
         "jest": "^29.7.0",
         "nodemon": "^3.0.2",
         "supertest": "^6.3.3"
+    },
+    "engines": {
+        "node": ">=18.0.0"
     }
 }

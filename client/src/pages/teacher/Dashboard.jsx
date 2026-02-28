@@ -8,8 +8,11 @@ export default function TeacherDashboard() {
     const [classes, setClasses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [message, setMessage] = useState('');
     const [activeSession, setActiveSession] = useState(null);
     const [sessionCountdown, setSessionCountdown] = useState(0);
+    const [integrityResult, setIntegrityResult] = useState(null);
+    const [checkingIntegrity, setCheckingIntegrity] = useState(false);
 
     const fetchClasses = useCallback(async () => {
         try {
@@ -73,6 +76,27 @@ export default function TeacherDashboard() {
         }
     }
 
+    async function handleCheckIntegrity(sessionId) {
+        setCheckingIntegrity(true);
+        setIntegrityResult(null);
+        setError('');
+
+        try {
+            const response = await api.get(`/admin/corrections/session/${sessionId}/integrity`);
+            setIntegrityResult(response.data);
+        } catch (err) {
+            // Try correction route as teacher
+            try {
+                const response = await api.get(`/corrections/session/${sessionId}/integrity`);
+                setIntegrityResult(response.data);
+            } catch (err2) {
+                setError('Unable to verify session integrity');
+            }
+        } finally {
+            setCheckingIntegrity(false);
+        }
+    }
+
     function formatTime(timeStr) {
         const [hours, minutes] = timeStr.split(':');
         const hour = parseInt(hours);
@@ -113,6 +137,23 @@ export default function TeacherDashboard() {
                     <DemoControls />
 
                     {error && <div className="alert alert-error">{error}</div>}
+                    {message && <div className="alert alert-success">{message}</div>}
+
+                    {/* Integrity Result */}
+                    {integrityResult && (
+                        <div className={`alert alert-${integrityResult.valid ? 'success' : 'error'}`}
+                             style={{ marginBottom: '1rem', cursor: 'pointer' }}
+                             onClick={() => setIntegrityResult(null)}
+                        >
+                            {integrityResult.valid
+                                ? `✓ Session integrity verified — ${integrityResult.recordCount} records, hash chain intact`
+                                : `✗ Integrity check failed — ${integrityResult.errors?.length || 0} issue(s) detected`
+                            }
+                            <span className="text-muted" style={{ fontSize: '0.75rem', display: 'block' }}>
+                                Click to dismiss
+                            </span>
+                        </div>
+                    )}
 
                     {/* Active Session Display */}
                     {activeSession && sessionCountdown > 0 && (
@@ -175,9 +216,21 @@ export default function TeacherDashboard() {
                                         )}
 
                                         {classItem.sessionStatus === 'closed' && (
-                                            <div className="flex flex-between" style={{ alignItems: 'center' }}>
-                                                <span className="badge badge-info">Completed</span>
-                                                <span>{classItem.session?.attendanceCount || 0} marked</span>
+                                            <div>
+                                                <div className="flex flex-between" style={{ alignItems: 'center', marginBottom: '0.5rem' }}>
+                                                    <span className="badge badge-info">Completed</span>
+                                                    <span>{classItem.session?.attendanceCount || 0} marked</span>
+                                                </div>
+                                                {classItem.session?.id && (
+                                                    <button
+                                                        className="btn btn-secondary btn-full"
+                                                        style={{ fontSize: '0.75rem', marginTop: '0.25rem' }}
+                                                        onClick={() => handleCheckIntegrity(classItem.session.id)}
+                                                        disabled={checkingIntegrity}
+                                                    >
+                                                        {checkingIntegrity ? 'Checking...' : 'Verify Integrity'}
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
                                     </div>

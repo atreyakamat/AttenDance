@@ -1,7 +1,7 @@
 const db = require('../config/database');
 const sessionService = require('../services/sessionService');
 const tokenService = require('../services/tokenService');
-const { getClientIp } = require('../middleware/subnetValidator');
+const { getRealClientIp } = require('../utils/ip');
 
 /**
  * Get student dashboard data
@@ -121,7 +121,7 @@ async function requestToken(req, res) {
         }
 
         const studentId = studentResult.rows[0].id;
-        const clientIp = getClientIp(req);
+        const clientIp = getRealClientIp(req);
 
         // Generate token
         const tokenData = await tokenService.generateToken(sessionId, studentId, clientIp);
@@ -160,22 +160,16 @@ async function markAttendance(req, res) {
         }
 
         const studentId = studentResult.rows[0].id;
-        const clientIp = getClientIp(req);
+        const clientIp = getRealClientIp(req);
 
         // Validate and consume token
         const tokenData = await tokenService.validateAndConsumeToken(token, studentId, clientIp);
 
-        // Create attendance record
-        await db.query(
-            `INSERT INTO attendance_records (session_id, student_id, marked_at, ip_address, biometric_confirmed)
-       VALUES ($1, $2, NOW(), $3, $4)`,
-            [tokenData.sessionId, studentId, clientIp, biometricConfirmed || false]
-        );
-
         res.json({
             success: true,
             message: 'Attendance marked successfully',
-            markedAt: new Date().toISOString(),
+            markedAt: tokenData.markedAt || new Date().toISOString(),
+            confidence: tokenData.confidence || null,
         });
     } catch (error) {
         console.error('Mark attendance error:', error);
@@ -189,7 +183,8 @@ async function markAttendance(req, res) {
 async function getAttendanceHistory(req, res) {
     try {
         const userId = req.user.id;
-        const { subjectId, limit = 50 } = req.query;
+        const { subjectId } = req.query;
+        const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 200);
 
         // Get student ID
         const studentResult = await db.query(

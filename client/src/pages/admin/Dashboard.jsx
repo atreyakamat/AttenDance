@@ -6,13 +6,13 @@ export default function AdminDashboard() {
     const { user, logout } = useAuth();
     const [activeTab, setActiveTab] = useState('dashboard');
     const [stats, setStats] = useState(null);
-    const [classrooms, setClassrooms] = useState([]);
     const [logs, setLogs] = useState([]);
+    const [corrections, setCorrections] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
-    const [editingSubnet, setEditingSubnet] = useState(null);
-    const [subnetValue, setSubnetValue] = useState('');
+    const [processingCorrection, setProcessingCorrection] = useState(null);
+    const [adminNotes, setAdminNotes] = useState('');
 
     useEffect(() => {
         fetchData();
@@ -26,33 +26,17 @@ export default function AdminDashboard() {
             if (activeTab === 'dashboard') {
                 const response = await api.get('/admin/dashboard');
                 setStats(response.data);
-            } else if (activeTab === 'subnets') {
-                const response = await api.get('/admin/classrooms');
-                setClassrooms(response.data.classrooms);
             } else if (activeTab === 'logs') {
                 const response = await api.get('/admin/attendance-logs');
                 setLogs(response.data.logs);
+            } else if (activeTab === 'governance') {
+                const response = await api.get('/admin/corrections/pending');
+                setCorrections(response.data.corrections || []);
             }
         } catch (err) {
             setError('Failed to load data');
         } finally {
             setLoading(false);
-        }
-    }
-
-    async function handleUpdateSubnet(classroomId) {
-        setError('');
-        setMessage('');
-
-        try {
-            await api.put(`/admin/classrooms/${classroomId}/subnet`, {
-                subnetCidr: subnetValue || null
-            });
-            setMessage('Subnet updated successfully');
-            setEditingSubnet(null);
-            fetchData();
-        } catch (err) {
-            setError(err.response?.data?.error || 'Failed to update subnet');
         }
     }
 
@@ -65,6 +49,34 @@ export default function AdminDashboard() {
             setMessage(response.data.message);
         } catch (err) {
             setError(err.response?.data?.error || 'Sync failed');
+        }
+    }
+
+    async function handleProcessCorrection(correctionId, decision) {
+        setError('');
+        setMessage('');
+
+        try {
+            await api.put(`/admin/corrections/${correctionId}/process`, {
+                decision,
+                adminNotes: adminNotes || undefined,
+            });
+            setMessage(`Correction ${decision} successfully`);
+            setProcessingCorrection(null);
+            setAdminNotes('');
+            fetchData();
+        } catch (err) {
+            setError(err.response?.data?.error || 'Failed to process correction');
+        }
+    }
+
+    function getConfidenceTierColor(tier) {
+        switch (tier) {
+            case 'high': return '#22c55e';
+            case 'medium': return '#f59e0b';
+            case 'low': return '#ef4444';
+            case 'minimal': return '#94a3b8';
+            default: return '#94a3b8';
         }
     }
 
@@ -92,25 +104,18 @@ export default function AdminDashboard() {
             <main className="main-content">
                 <div className="container">
                     {/* Tabs */}
-                    <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
-                        <button
-                            className={`btn ${activeTab === 'dashboard' ? 'btn-primary' : 'btn-secondary'}`}
-                            onClick={() => setActiveTab('dashboard')}
-                        >
-                            Dashboard
-                        </button>
-                        <button
-                            className={`btn ${activeTab === 'subnets' ? 'btn-primary' : 'btn-secondary'}`}
-                            onClick={() => setActiveTab('subnets')}
-                        >
-                            Subnet Mapping
-                        </button>
-                        <button
-                            className={`btn ${activeTab === 'logs' ? 'btn-primary' : 'btn-secondary'}`}
-                            onClick={() => setActiveTab('logs')}
-                        >
-                            Attendance Logs
-                        </button>
+                    <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+                        {['dashboard', 'governance', 'logs'].map((tab) => (
+                            <button
+                                key={tab}
+                                className={`btn ${activeTab === tab ? 'btn-primary' : 'btn-secondary'}`}
+                                onClick={() => setActiveTab(tab)}
+                            >
+                                {tab === 'dashboard' ? 'Dashboard' :
+                                 tab === 'governance' ? 'Governance' :
+                                 'Attendance Logs'}
+                            </button>
+                        ))}
                     </div>
 
                     {error && <div className="alert alert-error">{error}</div>}
@@ -153,14 +158,48 @@ export default function AdminDashboard() {
                                         </div>
                                         <div className="text-muted">Attendance Marks</div>
                                     </div>
-                                    <div>
-                                        <div style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--danger)' }}>
-                                            {stats.today.failedValidations}
-                                        </div>
-                                        <div className="text-muted">Failed Validations (24h)</div>
-                                    </div>
                                 </div>
                             </div>
+
+                            {/* Governance Summary */}
+                            {stats.governance && (
+                                <div className="card mb-lg">
+                                    <h3 style={{ marginBottom: '1rem', fontWeight: '600' }}>Governance Overview</h3>
+                                    <div className="grid grid-3">
+                                        <div>
+                                            <div style={{ fontSize: '1.5rem', fontWeight: '700', color: '#f59e0b' }}>
+                                                {stats.governance.pendingCorrections || 0}
+                                            </div>
+                                            <div className="text-muted">Pending Corrections</div>
+                                        </div>
+                                        <div>
+                                            <div style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--primary)' }}>
+                                                {stats.governance.recentAuditEvents || 0}
+                                            </div>
+                                            <div className="text-muted">Audit Events (24h)</div>
+                                        </div>
+                                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                                            {stats.governance.confidenceDistribution?.map((d) => (
+                                                <div key={d.confidence_tier} style={{ textAlign: 'center' }}>
+                                                    <div style={{
+                                                        fontSize: '1rem',
+                                                        fontWeight: '700',
+                                                        color: getConfidenceTierColor(d.confidence_tier)
+                                                    }}>
+                                                        {d.count}
+                                                    </div>
+                                                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'capitalize' }}>
+                                                        {d.confidence_tier}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            {!stats.governance.confidenceDistribution?.length && (
+                                                <div className="text-muted" style={{ fontSize: '0.875rem' }}>No confidence data yet</div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="card">
                                 <h3 style={{ marginBottom: '1rem', fontWeight: '600' }}>Data Sync</h3>
@@ -174,78 +213,98 @@ export default function AdminDashboard() {
                         </>
                     )}
 
-                    {/* Subnet Mapping Tab */}
-                    {activeTab === 'subnets' && (
+                    {/* Governance Tab */}
+                    {activeTab === 'governance' && (
                         <div className="card">
-                            <h3 style={{ marginBottom: '1rem', fontWeight: '600' }}>Classroom Subnet Mapping</h3>
+                            <h3 style={{ marginBottom: '1rem', fontWeight: '600' }}>Pending Corrections</h3>
                             <p className="text-muted mb-lg">
-                                Map each classroom to its Wi-Fi subnet for location verification.
+                                Review and approve or reject attendance correction requests.
                             </p>
 
-                            <div className="table-container">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Classroom</th>
-                                            <th>Building</th>
-                                            <th>Floor</th>
-                                            <th>Subnet (CIDR)</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {classrooms.map((room) => (
-                                            <tr key={room.id}>
-                                                <td>{room.name}</td>
-                                                <td>{room.building || '-'}</td>
-                                                <td>{room.floor ?? '-'}</td>
-                                                <td>
-                                                    {editingSubnet === room.id ? (
-                                                        <input
-                                                            type="text"
-                                                            className="form-input"
-                                                            value={subnetValue}
-                                                            onChange={(e) => setSubnetValue(e.target.value)}
-                                                            placeholder="e.g., 192.168.1.0/24"
-                                                            style={{ width: '180px' }}
-                                                        />
-                                                    ) : (
-                                                        <code>{room.subnet_cidr || 'Not configured'}</code>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    {editingSubnet === room.id ? (
-                                                        <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                                            <button
-                                                                className="btn btn-success"
-                                                                onClick={() => handleUpdateSubnet(room.id)}
-                                                            >
-                                                                Save
-                                                            </button>
+                            {loading ? (
+                                <div className="text-center text-muted">Loading corrections...</div>
+                            ) : corrections.length === 0 ? (
+                                <div className="text-center text-muted" style={{ padding: '2rem' }}>
+                                    No pending corrections
+                                </div>
+                            ) : (
+                                <div className="table-container">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Date</th>
+                                                <th>Student</th>
+                                                <th>Change</th>
+                                                <th>Reason</th>
+                                                <th>Requested By</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {corrections.map((c) => (
+                                                <tr key={c.id}>
+                                                    <td>{new Date(c.created_at).toLocaleDateString()}</td>
+                                                    <td>{c.student_name || `Student #${c.student_id}`}</td>
+                                                    <td>
+                                                        <span className="badge badge-warning">{c.old_status}</span>
+                                                        {' → '}
+                                                        <span className="badge badge-info">{c.new_status}</span>
+                                                    </td>
+                                                    <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        {c.reason}
+                                                    </td>
+                                                    <td>{c.requested_by_email || `User #${c.requested_by}`}</td>
+                                                    <td>
+                                                        {processingCorrection === c.id ? (
+                                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                                                <input
+                                                                    type="text"
+                                                                    className="form-input"
+                                                                    placeholder="Admin notes (optional)"
+                                                                    value={adminNotes}
+                                                                    onChange={(e) => setAdminNotes(e.target.value)}
+                                                                    style={{ fontSize: '0.75rem' }}
+                                                                />
+                                                                <div style={{ display: 'flex', gap: '0.25rem' }}>
+                                                                    <button
+                                                                        className="btn btn-success"
+                                                                        style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
+                                                                        onClick={() => handleProcessCorrection(c.id, 'approved')}
+                                                                    >
+                                                                        Approve
+                                                                    </button>
+                                                                    <button
+                                                                        className="btn btn-danger"
+                                                                        style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
+                                                                        onClick={() => handleProcessCorrection(c.id, 'rejected')}
+                                                                    >
+                                                                        Reject
+                                                                    </button>
+                                                                    <button
+                                                                        className="btn btn-secondary"
+                                                                        style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
+                                                                        onClick={() => { setProcessingCorrection(null); setAdminNotes(''); }}
+                                                                    >
+                                                                        Cancel
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        ) : (
                                                             <button
                                                                 className="btn btn-secondary"
-                                                                onClick={() => setEditingSubnet(null)}
+                                                                style={{ fontSize: '0.75rem' }}
+                                                                onClick={() => setProcessingCorrection(c.id)}
                                                             >
-                                                                Cancel
+                                                                Review
                                                             </button>
-                                                        </div>
-                                                    ) : (
-                                                        <button
-                                                            className="btn btn-secondary"
-                                                            onClick={() => {
-                                                                setEditingSubnet(room.id);
-                                                                setSubnetValue(room.subnet_cidr || '');
-                                                            }}
-                                                        >
-                                                            Edit
-                                                        </button>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -264,7 +323,7 @@ export default function AdminDashboard() {
                                             <th>Subject</th>
                                             <th>Class</th>
                                             <th>IP Address</th>
-                                            <th>Biometric</th>
+                                            <th>Confidence</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -277,9 +336,20 @@ export default function AdminDashboard() {
                                                 <td>{log.class_name}</td>
                                                 <td><code>{log.ip_address}</code></td>
                                                 <td>
-                                                    <span className={`badge badge-${log.biometric_confirmed ? 'success' : 'warning'}`}>
-                                                        {log.biometric_confirmed ? 'Yes' : 'No'}
-                                                    </span>
+                                                    {log.confidence_tier ? (
+                                                        <span
+                                                            className={`badge badge-${
+                                                                log.confidence_tier === 'high' ? 'success' :
+                                                                log.confidence_tier === 'medium' ? 'warning' :
+                                                                'error'
+                                                            }`}
+                                                            title={log.confidence_score ? `Score: ${(log.confidence_score * 100).toFixed(1)}%` : ''}
+                                                        >
+                                                            {log.confidence_tier}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="badge badge-info">legacy</span>
+                                                    )}
                                                 </td>
                                             </tr>
                                         ))}

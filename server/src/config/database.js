@@ -1,18 +1,25 @@
 require('dotenv').config();
 
 const { Pool } = require('pg');
+const config = require('./environment');
 
 const pool = new Pool({
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT) || 5432,
-    database: process.env.DB_NAME || 'attendance',
-    user: process.env.DB_USER || 'postgres',
-    password: process.env.DB_PASSWORD || 'postgres',
+    host: config.db.host,
+    port: config.db.port,
+    database: config.db.database,
+    user: config.db.user,
+    password: config.db.password,
+    max: config.db.max,
+    idleTimeoutMillis: config.db.idleTimeoutMillis,
+    connectionTimeoutMillis: config.db.connectionTimeoutMillis,
+    ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
 });
 
-// Test connection
+// Connection events
 pool.on('connect', () => {
-    console.log('Connected to PostgreSQL database');
+    if (config.env !== 'production') {
+        console.log('Connected to PostgreSQL database');
+    }
 });
 
 pool.on('error', (err) => {
@@ -30,7 +37,7 @@ const query = async (text, params) => {
     const start = Date.now();
     const res = await pool.query(text, params);
     const duration = Date.now() - start;
-    if (process.env.NODE_ENV === 'development') {
+    if (config.env === 'development') {
         console.log('Executed query', { text: text.substring(0, 100), duration, rows: res.rowCount });
     }
     return res;

@@ -1,16 +1,17 @@
 const db = require('../config/database');
-const { isValidCidr } = require('../utils/cidr');
 const bcrypt = require('bcrypt');
+const auditService = require('../services/auditService');
+const ledgerService = require('../services/ledgerService');
 
 const SALT_ROUNDS = 12;
 
 /**
- * Get all classrooms with subnet mappings
+ * Get all classrooms
  */
 async function getClassrooms(req, res) {
     try {
         const result = await db.query(
-            `SELECT id, name, building, floor, subnet_cidr, created_at, updated_at
+            `SELECT id, name, building, floor, capacity, created_at, updated_at
        FROM classrooms
        ORDER BY building, floor, name`
         );
@@ -23,49 +24,19 @@ async function getClassrooms(req, res) {
 }
 
 /**
- * Update classroom subnet mapping
- */
-async function updateClassroomSubnet(req, res) {
-    try {
-        const { classroomId } = req.params;
-        const { subnetCidr } = req.body;
-
-        if (subnetCidr && !isValidCidr(subnetCidr)) {
-            return res.status(400).json({ error: 'Invalid CIDR format. Example: 192.168.1.0/24' });
-        }
-
-        const result = await db.query(
-            `UPDATE classrooms
-       SET subnet_cidr = $1, updated_at = NOW()
-       WHERE id = $2
-       RETURNING id, name, subnet_cidr`,
-            [subnetCidr || null, classroomId]
-        );
-
-        if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Classroom not found' });
-        }
-
-        res.json({
-            success: true,
-            classroom: result.rows[0],
-        });
-    } catch (error) {
-        console.error('Update subnet error:', error);
-        res.status(500).json({ error: 'Failed to update subnet' });
-    }
-}
-
-/**
  * Get attendance logs with filters
  */
 async function getAttendanceLogs(req, res) {
     try {
-        const { classId, subjectId, date, page = 1, limit = 50 } = req.query;
+        const { classId, subjectId, date } = req.query;
+        const page = Math.max(parseInt(req.query.page) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 200);
         const offset = (page - 1) * limit;
 
         let query = `
-      SELECT ar.id, ar.marked_at, ar.ip_address, ar.biometric_confirmed,
+      SELECT ar.id, ar.marked_at, ar.ip_address,
+             ar.confidence_score, ar.confidence_tier, ar.confidence_breakdown,
+             ar.record_hash, ar.record_version,
              s.name as student_name, s.roll_number,
              sub.name as subject_name, sub.code as subject_code,
              c.name as class_name,
@@ -124,41 +95,6 @@ async function getAttendanceLogs(req, res) {
     } catch (error) {
         console.error('Get logs error:', error);
         res.status(500).json({ error: 'Failed to load logs' });
-    }
-}
-
-/**
- * Get subnet validation logs
- */
-async function getSubnetLogs(req, res) {
-    try {
-        const { success, page = 1, limit = 50 } = req.query;
-        const offset = (page - 1) * limit;
-
-        let query = `
-      SELECT svl.*, ats.id as session_id
-      FROM subnet_validation_logs svl
-      LEFT JOIN attendance_sessions ats ON svl.session_id = ats.id
-      WHERE 1=1
-    `;
-        const params = [];
-        let paramIndex = 1;
-
-        if (success !== undefined) {
-            query += ` AND svl.success = $${paramIndex}`;
-            params.push(success === 'true');
-            paramIndex++;
-        }
-
-        query += ` ORDER BY svl.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
-        params.push(limit, offset);
-
-        const result = await db.query(query, params);
-
-        res.json({ logs: result.rows });
-    } catch (error) {
-        console.error('Get subnet logs error:', error);
-        res.status(500).json({ error: 'Failed to load subnet logs' });
     }
 }
 
@@ -226,11 +162,23 @@ async function getDashboard(req, res) {
       WHERE DATE(marked_at) = CURRENT_DATE
     `);
 
-        // Get recent failed subnet validations
-        const recentFailures = await db.query(`
-      SELECT COUNT(*) as count
-      FROM subnet_validation_logs
-      WHERE success = false AND created_at > NOW() - INTERVAL '24 hours'
+        // Phase 3: Pending corrections count
+        const pendingCorrections = await db.query(
+            "SELECT COUNT(*) as count FROM attendance_corrections WHERE approval_status = 'pending'"
+        );
+
+        // Phase 3: Confidence distribution
+        const confidenceDistribution = await db.query(`
+      SELECT confidence_tier, COUNT(*) as count
+      FROM attendance_records
+      WHERE confidence_tier IS NOT NULL AND marked_at > NOW() - INTERVAL '7 days'
+      GROUP BY confidence_tier
+    `);
+
+        // Phase 3: Recent audit events count
+        const recentAuditEvents = await db.query(`
+      SELECT COUNT(*) as count FROM audit_log
+      WHERE created_at > NOW() - INTERVAL '24 hours'
     `);
 
         res.json({
@@ -243,7 +191,14 @@ async function getDashboard(req, res) {
             today: {
                 sessions: todaySessions.rows[0],
                 attendanceRecords: parseInt(todayAttendance.rows[0].count),
-                failedValidations: parseInt(recentFailures.rows[0].count),
+            },
+            governance: {
+                pendingCorrections: parseInt(pendingCorrections.rows[0].count),
+                confidenceDistribution: confidenceDistribution.rows.reduce((acc, row) => {
+                    acc[row.confidence_tier] = parseInt(row.count);
+                    return acc;
+                }, {}),
+                recentAuditEvents: parseInt(recentAuditEvents.rows[0].count),
             },
         });
     } catch (error) {
@@ -358,9 +313,7 @@ async function createUser(req, res) {
 
 module.exports = {
     getClassrooms,
-    updateClassroomSubnet,
     getAttendanceLogs,
-    getSubnetLogs,
     getClasses,
     getSubjects,
     getDashboard,

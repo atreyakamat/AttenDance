@@ -6,14 +6,9 @@ const { authenticate } = require('../middleware/auth');
 // All routes require authentication
 router.use(authenticate);
 
-// Demo mode status and profiles
+// Demo mode status
 router.get('/status', demoController.getDemoStatus);
-router.get('/profiles', demoController.getDemoProfiles);
 router.get('/workflow', demoController.getDemoWorkflow);
-
-// Demo profile switching
-router.post('/set-profile', demoController.setDemoProfile);
-router.post('/clear-profile', demoController.clearDemoProfile);
 
 // Audit log (admin only via frontend check)
 router.get('/audit-log', demoController.getAuditLog);

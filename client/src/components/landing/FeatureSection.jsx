@@ -4,9 +4,9 @@ import { useRef } from 'react';
 const features = [
     {
         icon: '🛡️',
-        title: 'Infrastructure-Aware',
-        description: 'Validates student presence through Wi-Fi subnet analysis. The network becomes your verification layer.',
-        detail: 'CIDR-based classroom verification',
+        title: 'Confidence Scoring',
+        description: 'Multi-factor trust analysis on every attendance mark. Timing, session integrity — each factor scored and auditable.',
+        detail: 'Weighted multi-factor verification',
     },
     {
         icon: '⏱️',

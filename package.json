@@ -1,0 +1,20 @@
+{
+    "name": "attendance",
+    "version": "3.0.0",
+    "private": true,
+    "description": "AttenDance — Institutional-Grade Attendance System",
+    "scripts": {
+        "generate-keys": "node scripts/generate-env.js",
+        "generate-keys:print": "node scripts/generate-env.js --keys-only",
+        "install:all": "cd server && npm install && cd ../client && npm install",
+        "dev:server": "cd server && npm run dev",
+        "dev:client": "cd client && npm run dev",
+        "migrate": "cd server && npm run migrate:all",
+        "seed": "cd server && npm run seed",
+        "build": "cd client && npm run build",
+        "start": "cd server && npm start",
+        "mobile:sync": "cd client && npm run cap:sync",
+        "mobile:open": "cd client && npm run cap:open",
+        "mobile:build": "cd client && npm run mobile:build"
+    }
+}
